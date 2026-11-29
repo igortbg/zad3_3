@@ -9,9 +9,21 @@
 <body>
   <main class="container">
     <h1>Losowy GIF</h1>
+
+    <form id="search-form" class="search-form">
+      <input
+        id="search-input"
+        type="text"
+        placeholder="Wyszukaj GIF..."
+        required
+      >
+      <button id="search-btn" type="submit">Szukaj</button>
+    </form>
+
     <button id="draw-btn" type="button">Losuj GIF</button>
     <p id="status" class="status"></p>
     <div id="gif-container" class="gif-container"></div>
+    <button id="back-btn" class="back-btn" type="button" hidden>Wróć do wyników</button>
   </main>
 
   <script src="app.js"></script>
