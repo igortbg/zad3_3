@@ -92,8 +92,29 @@ button:disabled {
   opacity: 0.85;
 }
 
-.back-btn {
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   margin-top: 14px;
+}
+
+.pagination:empty {
+  display: none;
+}
+
+.pagination button,
+.back-btn {
   padding: 8px 14px;
   font-size: 0.9rem;
+}
+
+.pagination span {
+  font-size: 0.9rem;
+  color: #52525b;
+}
+
+.back-btn {
+  margin-top: 14px;
 }

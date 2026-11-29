@@ -9,9 +9,12 @@ const searchInput = document.getElementById('search-input');
 const searchBtn = document.getElementById('search-btn');
 const statusEl = document.getElementById('status');
 const container = document.getElementById('gif-container');
+const paginationEl = document.getElementById('pagination');
 const backBtn = document.getElementById('back-btn');
 
 let lastSearchQuery = '';
+let currentOffset = 0;
+let totalCount = 0;
 let lastSearchResults = [];
 
 function setLoading(isLoading) {
@@ -20,6 +23,9 @@ function setLoading(isLoading) {
 
   if (isLoading) {
     backBtn.hidden = true;
+    paginationEl.querySelectorAll('button').forEach((btn) => {
+      btn.disabled = true;
+    });
     statusEl.className = 'status';
     statusEl.textContent = 'Ładowanie...';
   }
@@ -56,6 +62,7 @@ async function runRequest(url, render) {
     statusEl.textContent = '';
   } catch (err) {
     container.innerHTML = '';
+    paginationEl.innerHTML = '';
     backBtn.hidden = true;
     statusEl.className = 'status error';
     statusEl.textContent =
@@ -69,6 +76,7 @@ async function runRequest(url, render) {
 
 function showSingleGif(gifUrl, altText, showBackButton = false) {
   container.innerHTML = '';
+  paginationEl.innerHTML = '';
 
   const img = document.createElement('img');
   img.src = gifUrl;
@@ -78,12 +86,51 @@ function showSingleGif(gifUrl, altText, showBackButton = false) {
   backBtn.hidden = !showBackButton;
 }
 
+function renderPagination() {
+  paginationEl.innerHTML = '';
+
+  const currentPage = Math.floor(currentOffset / LIMIT) + 1;
+  const hasMoreResults =
+    lastSearchResults.length === LIMIT &&
+    currentOffset + lastSearchResults.length < totalCount;
+
+  if (currentOffset <= 0 && !hasMoreResults) {
+    return;
+  }
+
+  const totalPages = hasMoreResults
+    ? Math.max(currentPage, Math.ceil(totalCount / LIMIT))
+    : currentPage;
+
+  const prevBtn = document.createElement('button');
+  prevBtn.type = 'button';
+  prevBtn.textContent = 'Poprzednia';
+  prevBtn.disabled = currentOffset <= 0;
+  prevBtn.addEventListener('click', () => {
+    loadSearchPage(Math.max(0, currentOffset - LIMIT));
+  });
+
+  const info = document.createElement('span');
+  info.textContent = `Strona ${currentPage} / ${totalPages}`;
+
+  const nextBtn = document.createElement('button');
+  nextBtn.type = 'button';
+  nextBtn.textContent = 'Następna';
+  nextBtn.disabled = !hasMoreResults;
+  nextBtn.addEventListener('click', () => {
+    loadSearchPage(currentOffset + LIMIT);
+  });
+
+  paginationEl.append(prevBtn, info, nextBtn);
+}
+
 function renderSearchResults(items) {
   container.innerHTML = '';
   backBtn.hidden = true;
 
   if (items.length === 0) {
     container.textContent = 'Brak wyników';
+    renderPagination();
     return;
   }
 
@@ -100,11 +147,16 @@ function renderSearchResults(items) {
     });
     container.appendChild(img);
   });
+
+  renderPagination();
 }
 
 function loadRandomGif() {
   lastSearchQuery = '';
+  currentOffset = 0;
+  totalCount = 0;
   lastSearchResults = [];
+  paginationEl.innerHTML = '';
   backBtn.hidden = true;
 
   const params = new URLSearchParams({
@@ -122,6 +174,21 @@ function loadRandomGif() {
   });
 }
 
+function loadSearchPage(offset) {
+  currentOffset = Math.max(0, offset);
+  const url = `${SEARCH_URL}?api_key=${encodeURIComponent(API_KEY.trim())}&q=${encodeURIComponent(lastSearchQuery)}&limit=${LIMIT}&offset=${currentOffset}&rating=g`;
+
+  runRequest(url, (json) => {
+    if (!Array.isArray(json.data)) {
+      throw new Error('Nie udało się pobrać wyników wyszukiwania.');
+    }
+
+    totalCount = json.pagination?.total_count ?? currentOffset + json.data.length;
+    lastSearchResults = json.data;
+    renderSearchResults(json.data);
+  });
+}
+
 function searchGifs(event) {
   event.preventDefault();
   const query = searchInput.value.trim();
@@ -133,16 +200,7 @@ function searchGifs(event) {
   }
 
   lastSearchQuery = query;
-  const url = `${SEARCH_URL}?api_key=${encodeURIComponent(API_KEY.trim())}&q=${encodeURIComponent(query)}&limit=${LIMIT}&rating=g`;
-
-  runRequest(url, (json) => {
-    if (!Array.isArray(json.data)) {
-      throw new Error('Nie udało się pobrać wyników wyszukiwania.');
-    }
-
-    lastSearchResults = json.data;
-    renderSearchResults(json.data);
-  });
+  loadSearchPage(0);
 }
 
 drawBtn.addEventListener('click', loadRandomGif);
